@@ -3,7 +3,7 @@
 基于 Ubuntu 的 Percona Distribution for PostgreSQL + TimescaleDB 自定义镜像，
 兼容 Percona Operator for PostgreSQL，内置内存自动计算。
 
-支持 `linux/amd64` 与 `linux/arm64` 多架构，标签为 `latest` 与 PG 大版本号（如 `17`）。
+支持 `linux/amd64` 与 `linux/arm64` 多架构，标签为 `latest` 与 PG 大版本号（默认 `18`）。
 
 ## 特性
 
@@ -16,8 +16,8 @@
   生成带中文注释的 `conf.d/00-auto-tuned.conf` 并自动 include，日志打印资源与关键参数摘要
 - **本地化**：中文 locale（zh_CN.UTF-8，另生成 en_US.UTF-8 兼容 Operator）+ Asia/Shanghai 时区
 
-> **版本说明**：`PG_MAJOR=17`，与现有数据目录保持一致。Percona 与 TimescaleDB 源已提供 PG 18，
-> 升级需先用 `pg_upgrade` 迁移数据目录，再通过 `--build-arg PG_MAJOR=18` 构建。
+> **版本说明**：默认 `PG_MAJOR=18`（Percona PostgreSQL 18 + TimescaleDB 对应版本）。
+> 如需构建其它大版本，通过 `--build-arg PG_MAJOR=19` 指定；跨大版本升级需先用 `pg_upgrade` 迁移数据目录。
 
 ## 多阶段构建
 
@@ -53,7 +53,7 @@
 
 | 变量 | 默认值 |
 | --- | --- |
-| `PG_MAJOR` | `17` |
+| `PG_MAJOR` | `18` |
 | `PGHOME` / `PGDATA` | `/data/postgres` / `/data/postgres/data` |
 | `PATH` | 追加 `/usr/lib/postgresql/${PG_MAJOR}/bin` 与 `/opt/patroni/bin` |
 | `PATRONI_HOME` / `PATRONI_VERSION` / `GOSU_VERSION` | Patroni venv 路径与组件版本 |
@@ -78,7 +78,7 @@ postgres-docker/
 │   ├── etcd-entrypoint.sh              # 独立 etcd 容器入口（DCS）
 │   ├── postgresql-config-tuner.sh      # CPU/内存/连接数自动计算（conf/yaml/json/summary）
 │   ├── render-patroni-config.py        # 渲染 Patroni 配置并合并自动调优参数
-│   └── update-version.sh               # 组件版本号同步脚本（GitHub API）
+│   └── update-version.sh               # 组件版本号同步脚本（git ls-remote）
 └── .github/workflows/
     ├── docker-publish.yml              # 构建并推送 Docker Hub + 华为云 SWR
     └── update-version.yml              # 每日自动更新版本号
@@ -308,7 +308,7 @@ PG_MEMORY_LIMIT=8Gi PG_CPU_LIMIT=4 ./scripts/postgresql-config-tuner.sh summary
 docker build -t iflyelf/postgres:latest .
 
 # 指定 PG 版本
-docker build --build-arg PG_MAJOR=17 -t iflyelf/postgres:17 .
+docker build --build-arg PG_MAJOR=18 -t iflyelf/postgres:18 .
 
 # 构建环境需代理时（容器内 DNS 不通的场景）
 docker build --network host \
@@ -349,8 +349,8 @@ docker build --network host \
 | amd64 | `ubuntu-latest`（x64 原生） | 直接编译，无需模拟 |
 | arm64 | `ubuntu-24.04-arm`（arm64 原生） | 与 x64 速度相当；public 仓库免费 |
 
-合并前每个架构各自推送单架构标签（`latest-amd64`、`latest-arm64`、`17-amd64`、`17-arm64`），
-`merge` 作业再用 `docker manifest create/push` 生成多架构清单 `latest`、`17`：
+合并前每个架构各自推送单架构标签（`latest-amd64`、`latest-arm64`、`18-amd64`、`18-arm64`），
+`merge` 作业再用 `docker manifest create/push` 生成多架构清单 `latest`、`18`：
 
 ```bash
 docker manifest create <repo>:latest --amend <repo>:latest-amd64 <repo>:latest-arm64
@@ -369,13 +369,13 @@ docker manifest push --purge <repo>:latest
 
 | 仓库 | 镜像 |
 | --- | --- |
-| Docker Hub | `<DOCKER_USERNAME>/postgres:latest`、`<DOCKER_USERNAME>/postgres:17` |
-| 华为云 SWR | `swr.cn-east-3.myhuaweicloud.com/iflyelf/postgres:latest`、`:17` |
+| Docker Hub | `<DOCKER_USERNAME>/postgres:latest`、`<DOCKER_USERNAME>/postgres:18` |
+| 华为云 SWR | `swr.cn-east-3.myhuaweicloud.com/iflyelf/postgres:latest`、`:18` |
 
 ### 版本自动更新 `update-version.yml`
 
-每天中国时间早 4 点（早于构建）通过 GitHub API 获取最新**稳定** release（排除 prerelease/draft
-与 rc/beta/alpha 等，只升不降），更新 Dockerfile 中的 `ARG` 并自动提交：
+每天中国时间早 4 点（早于构建）通过 `git ls-remote --tags` 获取最新**稳定** tag
+（不走 GitHub REST API，避免 API 限流；排除 rc/beta/alpha 等，只升不降），更新 Dockerfile 中的 `ARG` 并自动提交：
 
 | ARG | 来源 |
 | --- | --- |
@@ -389,7 +389,7 @@ docker manifest push --purge <repo>:latest
 本地检查：
 
 ```bash
-GH_TOKEN=<可选, 提高 API 限额> bash scripts/update-version.sh
+bash scripts/update-version.sh
 ```
 
 ### 所需 Secrets

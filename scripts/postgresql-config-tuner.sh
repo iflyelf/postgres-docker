@@ -291,7 +291,7 @@ cat <<YAML
         checkpoint_timeout: 15min
         # 检查点写入平滑度：0.9 = 在 90% 检查点间隔内均匀写入
         checkpoint_completion_target: 0.9
-        # WAL 压缩：on 平衡 CPU 与 WAL 体积（PG17 可选 lz4/zstd，此处取通用 on）
+        # WAL 压缩：on 平衡 CPU 与 WAL 体积（PG18 可选 lz4/zstd，此处取通用 on）
         wal_compression: on
         # 并行查询 worker 数 = CPU 核数（${CPU_COUNT}）
         max_parallel_workers: ${MAX_PARALLEL_WORKERS}

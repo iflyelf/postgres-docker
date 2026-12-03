@@ -11,7 +11,7 @@
 
 # ========================= 全局版本变量(两个阶段共享) =========================
 # PG 大版本(保持与线上数据目录一致; 跨大版本升级需 pg_upgrade)
-ARG PG_MAJOR=17
+ARG PG_MAJOR=18
 # gosu     https://github.com/tianon/gosu
 ARG GOSU_VERSION=1.20
 # Patroni  https://github.com/patroni/patroni

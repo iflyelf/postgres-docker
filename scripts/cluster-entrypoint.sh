@@ -27,7 +27,7 @@ if [ "${1:-}" != "patroni" ] && [ "${1:-}" != "" ]; then
     exec "$@"
 fi
 
-PG_MAJOR="${PG_MAJOR:-17}"
+PG_MAJOR="${PG_MAJOR:-18}"
 # 是否在本容器内启动 etcd；独立 etcd 容器部署时设为 false
 ETCD_EMBEDDED="${ETCD_EMBEDDED:-true}"
 PGHOME="${PGHOME:-/data/postgres}"

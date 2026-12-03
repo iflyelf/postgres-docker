@@ -20,7 +20,7 @@ export LC_ALL=zh_CN.UTF-8
 
 PGHOME="${PGHOME:-/data/postgres}"
 PGDATA="${PGDATA:-/data/postgres/data}"
-PG_MAJOR="${PG_MAJOR:-17}"
+PG_MAJOR="${PG_MAJOR:-18}"
 PGBIN="/usr/lib/postgresql/${PG_MAJOR}/bin"
 AUTO_CONF_DIR="${PGHOME}/conf.d"
 TUNER="/usr/local/bin/postgresql-config-tuner.sh"

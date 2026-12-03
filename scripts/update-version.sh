@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #=================================================
 # https://github.com/iflyelf/postgres-docker
-# 同步 Dockerfile 中的组件版本号(GitHub API 最新稳定 release)
+# 同步 Dockerfile 中的组件版本号(git ls-remote 最新稳定 tag)
 #
 # 纳入自动更新:
 #   GOSU_VERSION     <- tianon/gosu
@@ -12,7 +12,9 @@
 #   PostgreSQL 小版本 / TimescaleDB / pgvector 等由 apt 源在构建时自动取最新
 #
 # 用法:
-#   GH_TOKEN=xxx bash scripts/update-version.sh   # GH_TOKEN 可选, 用于提高 API 限额
+#   bash scripts/update-version.sh
+#
+# 不调用 GitHub REST API，无需 GH_TOKEN，避免 API 限流。
 #
 # 在 GitHub Actions 中会额外写入 $GITHUB_ENV:
 #   CHANGED=0|1        是否有改动
@@ -32,33 +34,15 @@ version_gt() {
     [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
 }
 
-# ---------- GitHub API 请求(有 token 时带上认证) ----------
-gh_api() {
-    if [ -n "${GH_TOKEN:-}" ]; then
-        curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "$1"
-    else
-        curl -fsSL -H "Accept: application/vnd.github+json" "$1"
-    fi
-}
-
-# ---------- 取 GitHub 仓库最新稳定版本(去掉前缀 v), 失败返回空 ----------
-# 优先 releases(排除 prerelease/draft), 为空时回退到 tags(仅纯数字版本)
+# ---------- 取仓库最新稳定 tag(git ls-remote, 不走 GitHub REST API) ----------
 gh_latest_stable() {
-    local repo="$1" out
-    out=$({ gh_api "https://api.github.com/repos/${repo}/releases?per_page=50" 2>/dev/null || true; } \
-        | { jq -r '.[] | select(.prerelease==false and .draft==false) | .tag_name' 2>/dev/null || true; } \
+    local repo="$1"
+    GIT_TERMINAL_PROMPT=0 timeout 60 git ls-remote --tags --refs "https://github.com/${repo}.git" 2>/dev/null \
+        | awk -F/ '{print $NF}' \
         | sed 's/^v//' \
         | while read -r t; do is_stable "$t" && echo "$t"; done \
         | grep -E '^[0-9]+(\.[0-9]+)+$' \
-        | sort -V | tail -1 || true)
-    if [ -z "$out" ]; then
-        out=$({ gh_api "https://api.github.com/repos/${repo}/tags?per_page=50" 2>/dev/null || true; } \
-            | { jq -r '.[].name' 2>/dev/null || true; } \
-            | sed 's/^v//' \
-            | grep -E '^[0-9]+(\.[0-9]+)+$' \
-            | sort -V | tail -1 || true)
-    fi
-    echo "$out"
+        | sort -V | tail -1 || true
 }
 
 CHANGED=0
@@ -82,7 +66,7 @@ try_update() {
     fi
 }
 
-echo "===== 检查组件版本(GitHub API, 仅稳定 release) ====="
+echo "===== 检查组件版本(git ls-remote, 仅稳定 tag) ====="
 try_update GOSU_VERSION    "$(gh_latest_stable tianon/gosu)"
 try_update PATRONI_VERSION "$(gh_latest_stable patroni/patroni)"
 
