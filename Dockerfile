@@ -15,7 +15,7 @@ ARG PG_MAJOR=18
 # gosu     https://github.com/tianon/gosu
 ARG GOSU_VERSION=1.20
 # Patroni  https://github.com/patroni/patroni
-ARG PATRONI_VERSION=4.1.5
+ARG PATRONI_VERSION=4.1.6
 
 # 公共路径
 ARG PATRONI_HOME=/opt/patroni
