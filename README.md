@@ -414,3 +414,13 @@ bash scripts/update-version.sh
 `instances.resources.limits.memory` 手动计算（或参考 tuner 公式）。
 
 postgres 用户固定为 UID/GID `26`（对齐 Percona 官方镜像），保证 pgBackRest sidecar 可读取数据文件。
+
+
+---
+
+## 权限降级说明（setpriv）
+
+入口脚本以 root 完成目录属主修正后，使用 util-linux `setpriv`（C 实现）降权到 `postgres`（UID 26），
+不再使用 `gosu`：Ubuntu kernel 7.0.0-42+ 的 AppArmor 叠加 profile 会拦截 Go runtime 向线程发送的 `rtmin+1` 信号，
+导致 `gosu` 在 `setgid/setuid` 阶段 100% CPU 死循环（容器日志停在切换用户位置）。
+对应多架构镜像标签为 `18-setpriv`（`latest` / `18` 同步更新）。

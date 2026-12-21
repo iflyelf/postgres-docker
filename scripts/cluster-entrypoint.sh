@@ -22,6 +22,21 @@ set -Eeuo pipefail
 
 log() { echo ">>> [cluster-entrypoint] $*"; }
 
+# util-linux setpriv 降权参数（替代 gosu，规避 kernel 7.0.0-42+ AppArmor 导致 gosu 死循环）
+POSTGRES_UID="$(id -u postgres)"
+POSTGRES_GID="$(id -g postgres)"
+POSTGRES_HOME="$(getent passwd postgres | cut -d: -f6)"
+export HOME="${POSTGRES_HOME:-/data/postgres}"
+export USER=postgres
+export LOGNAME=postgres
+
+run_as_postgres() {
+    if [ "$(id -u)" = "0" ]; then
+        exec setpriv --reuid="${POSTGRES_UID}" --regid="${POSTGRES_GID}" --init-groups -- "$@"
+    fi
+    exec "$@"
+}
+
 # 非 patroni 命令（bash/psql/patronictl 等诊断）直接透传
 if [ "${1:-}" != "patroni" ] && [ "${1:-}" != "" ]; then
     exec "$@"
@@ -103,7 +118,7 @@ try_start_etcd() {
     for v in $(compgen -e | grep -E '^ETCD_' || true); do
         clean_env+=(-u "$v")
     done
-    gosu postgres env "${clean_env[@]}" etcd \
+    run_as_postgres env "${clean_env[@]}" etcd \
         --name "${ETCD_NAME}" \
         --data-dir "${ETCD_DATA_DIR}" \
         --listen-peer-urls "${ETCD_LISTEN_PEER_URLS:-http://0.0.0.0:2380}" \
@@ -201,4 +216,4 @@ fi
 render_patroni_config
 
 log "启动 Patroni（${PATRONI_NAME}），可用 patronictl -c ${RENDERED} list 查看集群状态"
-exec gosu postgres /opt/patroni/bin/patroni "${RENDERED}"
+exec run_as_postgres /opt/patroni/bin/patroni "${RENDERED}"

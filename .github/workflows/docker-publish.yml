@@ -159,8 +159,10 @@ jobs:
         tags: |
           ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }}
           ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.pg_major }}-${{ matrix.arch }}
+          ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.pg_major }}-setpriv-${{ matrix.arch }}
           ${{ env.SWR_REGISTRY }}/${{ env.SWR_ORGANIZATION }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }}
           ${{ env.SWR_REGISTRY }}/${{ env.SWR_ORGANIZATION }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.pg_major }}-${{ matrix.arch }}
+          ${{ env.SWR_REGISTRY }}/${{ env.SWR_ORGANIZATION }}/${{ env.IMAGE_NAME }}:${{ needs.prepare.outputs.pg_major }}-setpriv-${{ matrix.arch }}
         # 每架构独立缓存作用域, 避免互相覆盖
         cache-from: type=gha,scope=${{ env.IMAGE_NAME }}-${{ matrix.arch }}
         cache-to: type=gha,mode=min,scope=${{ env.IMAGE_NAME }}-${{ matrix.arch }},ignore-error=true
@@ -213,7 +215,7 @@ jobs:
         }
 
         for repo in "${DOCKERHUB_REPO}" "${SWR_REPO}"; do
-          for tag in latest "${PG_MAJOR}"; do
+          for tag in latest "${PG_MAJOR}" "${PG_MAJOR}-setpriv"; do
             echo "==> ${repo}:${tag}  <=  ${tag}-amd64 + ${tag}-arm64"
             # 幂等：已存在的清单先删除，避免 --amend 叠加旧平台/旧 digest
             docker manifest rm "${repo}:${tag}" >/dev/null 2>&1 || true
