@@ -16,20 +16,6 @@ set -Eeuo pipefail
 
 log() { echo ">>> [etcd-entrypoint] $*"; }
 
-POSTGRES_UID="$(id -u postgres)"
-POSTGRES_GID="$(id -g postgres)"
-POSTGRES_HOME="$(getent passwd postgres | cut -d: -f6)"
-export HOME="${POSTGRES_HOME:-/data/postgres}"
-export USER=postgres
-export LOGNAME=postgres
-
-run_as_postgres() {
-    if [ "$(id -u)" = "0" ]; then
-        exec setpriv --reuid="${POSTGRES_UID}" --regid="${POSTGRES_GID}" --init-groups -- "$@"
-    fi
-    exec "$@"
-}
-
 : "${ETCD_NAME:?请设置 ETCD_NAME}"
 : "${ETCD_INITIAL_CLUSTER:?请设置 ETCD_INITIAL_CLUSTER}"
 : "${ETCD_INITIAL_ADVERTISE_PEER_URLS:?请设置 ETCD_INITIAL_ADVERTISE_PEER_URLS}"
@@ -61,7 +47,7 @@ for v in $(compgen -e | grep -E '^ETCD_' || true); do
     clean_env+=(-u "$v")
 done
 
-exec run_as_postgres env "${clean_env[@]}" etcd \
+exec gosu postgres env "${clean_env[@]}" etcd \
     --name "${ETCD_NAME}" \
     --data-dir "${ETCD_DATA_DIR}" \
     --listen-peer-urls "${ETCD_LISTEN_PEER_URLS:-http://0.0.0.0:2380}" \

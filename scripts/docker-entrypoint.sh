@@ -102,15 +102,7 @@ if [ "$(id -u)" = "0" ]; then
             chown -R postgres:postgres "${d}"
         fi
     done
-    # 使用 util-linux setpriv 降权（C 实现），避免 Ubuntu kernel 7.0.0-42+ AppArmor 叠加
-    # profile 拦截 Go runtime 线程信号导致 gosu 在 setgid/setuid 阶段 100% CPU 死循环。
-    PG_UID="$(id -u postgres)"
-    PG_GID="$(id -g postgres)"
-    PG_HOME="$(getent passwd postgres | cut -d: -f6)"
-    export HOME="${PG_HOME:-/data/postgres}"
-    export USER=postgres
-    export LOGNAME=postgres
-    exec setpriv --reuid="${PG_UID}" --regid="${PG_GID}" --init-groups -- "$0" "$@"
+    exec gosu postgres "$0" "$@"
 fi
 
 # ==============================================================================
